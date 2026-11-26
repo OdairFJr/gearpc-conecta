@@ -670,6 +670,69 @@
     return `<div class="detail-value ${extraClass}"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value || '—')}</strong></div>`;
   }
 
+  const pendingStatusChanges = new Set();
+
+  function renderDirectoryEntry(person, kind) {
+    const inactive = person.ativo === false;
+    const action = inactive ? 'Reativar' : 'Inativar';
+    const name = escapeHtml(person.nome_completo);
+    const view = `<button class="directory-row ${inactive ? 'directory-row-inactive' : ''}" type="button" data-view-${kind}="${person.id}"><span>${name}${inactive ? ' (inativo)' : ''}</span><span class="directory-arrow">›</span></button>`;
+    if (state.profile?.tipo !== 'administrador' || (kind === 'member' && state.onlyOwnChildren)) return view;
+    const pending = pendingStatusChanges.has(`${kind}:${person.id}`);
+    const ownChief = kind === 'chief' && Number(state.profile.chefe_id) === Number(person.id);
+    return `<div class="directory-entry">
+      ${view}
+      <button class="${inactive ? 'restore-button' : 'danger-button'} directory-status-button" type="button"
+        data-status-id="${person.id}" aria-label="${action} ${name}" ${pending || ownChief ? 'disabled' : ''}
+        ${ownChief ? 'title="Seu próprio cadastro de administrador é protegido"' : ''}>${action}</button>
+    </div>`;
+  }
+
+  async function toggleDirectoryStatus(kind, id, formButton = null) {
+    if (state.profile?.tipo !== 'administrador') return;
+    const isChief = kind === 'chief';
+    if (isChief && Number(state.profile.chefe_id) === id) {
+      chiefFormMessage.textContent = 'Seu próprio cadastro de administrador é protegido.';
+      return;
+    }
+    const rows = isChief ? state.chefes : state.jovens;
+    const person = rows.find((row) => Number(row.id) === id);
+    const key = `${kind}:${id}`;
+    if (!person || pendingStatusChanges.has(key)) return;
+
+    const active = person.ativo === false;
+    const action = active ? 'Reativar' : 'Inativar';
+    const accessNote = isChief && !active ? ' Se a pessoa tiver login, o acesso também será bloqueado.' : '';
+    if (!window.confirm(`${action} ${person.nome_completo}? O cadastro e o histórico serão preservados.${accessNote}`)) return;
+
+    const listMessage = isChief ? chiefsMessage : membersMessage;
+    const formMessage = isChief ? chiefFormMessage : memberFormMessage;
+    const render = isChief ? renderChiefs : renderMembers;
+    pendingStatusChanges.add(key);
+    if (formButton) formButton.disabled = true;
+    (formButton ? formMessage : listMessage).textContent = '';
+    render();
+    try {
+      if (isChief) {
+        const { error } = await client.rpc('admin_definir_chefe_ativo', { p_chefe_id: id, p_ativo: active });
+        if (error) throw error;
+      } else {
+        const { error } = await client.from('jovens').update({ ativo: active }).eq('id', id).select('id').single();
+        if (error) throw error;
+      }
+      const current = (isChief ? state.chefes : state.jovens).find((row) => Number(row.id) === id);
+      if (current) current.ativo = active;
+      if (formButton) (isChief ? closeChiefForm : closeMemberForm)();
+      listMessage.textContent = `${person.nome_completo}: cadastro ${active ? 'reativado' : 'inativado'} com sucesso.`;
+    } catch (error) {
+      (formButton ? formMessage : listMessage).textContent = `Não foi possível alterar o cadastro: ${error.message}`;
+    } finally {
+      pendingStatusChanges.delete(key);
+      if (formButton) formButton.disabled = false;
+      render();
+    }
+  }
+
   function renderMembers() {
     const search = normalizeText(memberSearch.value);
     const secaoId = memberSecaoFilter.value;
@@ -709,7 +772,7 @@
       <section class="directory-group">
         <h3 class="directory-group-title">${escapeHtml(sectionName)}</h3>
         <div class="directory-list">
-          ${members.map((m) => `<button class="directory-row ${m.ativo === false ? 'directory-row-inactive' : ''}" type="button" data-view-member="${m.id}"><span>${escapeHtml(m.nome_completo)}</span><span class="directory-arrow">›</span></button>`).join('')}
+          ${members.map((member) => renderDirectoryEntry(member, 'member')).join('')}
         </div>
       </section>`).join('');
 
@@ -827,11 +890,11 @@
       responsibleName.value = guardian?.nome_completo || '';
       responsibleRegistration.value = guardian?.registro_paxtu || '';
       responsiblePhone.value = guardian?.telefone || '';
-      memberActive.checked = Boolean(m.ativo);
+      memberActive.checked = m.ativo !== false;
       removeMemberButton.classList.remove('hidden');
-      removeMemberButton.textContent = m.ativo ? 'Remover jovem' : 'Restaurar jovem';
-      removeMemberButton.classList.toggle('restore-button', !m.ativo);
-      removeMemberButton.classList.toggle('danger-button', Boolean(m.ativo));
+      removeMemberButton.textContent = m.ativo === false ? 'Reativar' : 'Inativar';
+      removeMemberButton.classList.toggle('restore-button', m.ativo === false);
+      removeMemberButton.classList.toggle('danger-button', m.ativo !== false);
     }
     syncGuardianRequirements();
     memberDialog.showModal();
@@ -957,37 +1020,6 @@
     } else {
       const { error } = await client.from('responsaveis').update({ nome_completo: payload.responsibleName, registro_paxtu: payload.responsibleRegistration || null, telefone: payload.responsiblePhone }).eq('id', link.responsavel_id);
       if (error) throw error;
-    }
-  }
-
-  async function setMemberActive(jovemId, active) {
-    const row = memberRows().find((m) => Number(m.id) === Number(jovemId));
-    if (!row) throw new Error('Jovem não encontrado.');
-    const { error } = await client.from('jovens').update({ ativo: active }).eq('id', jovemId);
-    if (error) throw error;
-  }
-
-  async function toggleMemberRemoved() {
-    if (state.profile?.tipo !== 'administrador' || !memberId.value) return;
-    const id = Number(memberId.value);
-    const row = memberRows().find((m) => Number(m.id) === id);
-    if (!row) return;
-    const nextActive = !row.ativo;
-    const ok = window.confirm(nextActive
-      ? `Restaurar ${row.nome_completo} na relação de jovens?`
-      : `Remover ${row.nome_completo} do app?\n\nO histórico não será apagado e você poderá restaurar depois.`);
-    if (!ok) return;
-    removeMemberButton.disabled = true;
-    try {
-      await setMemberActive(id, nextActive);
-      closeMemberForm();
-      await loadMembersData();
-      membersMessage.textContent = nextActive ? 'Jovem restaurado com sucesso.' : 'Jovem removido do app com sucesso.';
-      window.setTimeout(() => { if (membersMessage.textContent.includes('sucesso')) membersMessage.textContent = ''; }, 3500);
-    } catch (error) {
-      memberFormMessage.textContent = `Não foi possível alterar o cadastro: ${error.message}`;
-    } finally {
-      removeMemberButton.disabled = false;
     }
   }
 
@@ -2154,7 +2186,7 @@ Esta ação removerá os dados médicos cadastrados.`)) return;
       return;
     }
 
-    const directory = (entries) => `<div class="directory-list">${entries.map((c) => `<button class="directory-row ${c.ativo === false ? 'directory-row-inactive' : ''}" type="button" data-view-chief="${c.id}"><span>${escapeHtml(c.nome_completo)}</span><span class="directory-arrow">›</span></button>`).join('')}</div>`;
+    const directory = (entries) => `<div class="directory-list">${entries.map((chief) => renderDirectoryEntry(chief, 'chief')).join('')}</div>`;
     if (state.profile?.tipo === 'responsavel') {
       const sections = [...chiefSecaoFilter.options]
         .filter((option) => option.value && (!secaoId || option.value === secaoId))
@@ -2263,7 +2295,7 @@ Esta ação removerá os dados médicos cadastrados.`)) return;
       chiefPromiseEscoteira.value = c.data_promessa_escoteira || '';
       chiefPromiseAdulta.value = c.data_promessa_adulta || '';
       chiefFunctions.value = c.funcoes.join('\n');
-      chiefActive.checked = Boolean(c.ativo);
+      chiefActive.checked = c.ativo !== false;
       const selected = new Set(c.secoes.map((s) => Number(s.id)));
       chiefSectionsOptions.querySelectorAll('input[type="checkbox"]').forEach((el) => {
         el.checked = selected.has(Number(el.value));
@@ -2271,9 +2303,9 @@ Esta ação removerá os dados médicos cadastrados.`)) return;
       const isSelfAdmin = state.profile?.tipo === 'administrador' && Number(state.profile?.chefe_id) === Number(c.id);
       if (!isSelfAdmin) {
         removeChiefButton.classList.remove('hidden');
-        removeChiefButton.textContent = c.ativo ? 'Remover chefe' : 'Restaurar chefe';
-        removeChiefButton.classList.toggle('restore-button', !c.ativo);
-        removeChiefButton.classList.toggle('danger-button', Boolean(c.ativo));
+        removeChiefButton.textContent = c.ativo === false ? 'Reativar' : 'Inativar';
+        removeChiefButton.classList.toggle('restore-button', c.ativo === false);
+        removeChiefButton.classList.toggle('danger-button', c.ativo !== false);
       }
     }
     chiefDialog.showModal();
@@ -2338,35 +2370,6 @@ Esta ação removerá os dados médicos cadastrados.`)) return;
     if (payload.sectionIds.length) {
       const { error: secError } = await client.from('chefe_secoes').insert(payload.sectionIds.map((secao_id) => ({ chefe_id: id, secao_id })));
       if (secError) throw secError;
-    }
-  }
-
-  async function toggleChiefRemoved() {
-    if (state.profile?.tipo !== 'administrador' || !chiefId.value) return;
-    const id = Number(chiefId.value);
-    const row = chiefRows().find((c) => Number(c.id) === id);
-    if (!row) return;
-    if (Number(state.profile?.chefe_id) === id) {
-      chiefFormMessage.textContent = 'Seu próprio cadastro de administrador não pode ser removido por esta tela.';
-      return;
-    }
-    const nextActive = !row.ativo;
-    const ok = window.confirm(nextActive
-      ? `Restaurar ${row.nome_completo} na relação da chefia?`
-      : `Remover ${row.nome_completo} do app?\n\nO cadastro e o histórico serão preservados. Se essa pessoa possuir login, o acesso também será bloqueado.`);
-    if (!ok) return;
-    removeChiefButton.disabled = true;
-    try {
-      const { error } = await client.rpc('admin_definir_chefe_ativo', { p_chefe_id: id, p_ativo: nextActive });
-      if (error) throw error;
-      closeChiefForm();
-      await loadChiefsData();
-      chiefsMessage.textContent = nextActive ? 'Chefe restaurado com sucesso.' : 'Chefe removido do app com sucesso.';
-      window.setTimeout(() => { if (chiefsMessage.textContent.includes('sucesso')) chiefsMessage.textContent = ''; }, 3500);
-    } catch (error) {
-      chiefFormMessage.textContent = `Não foi possível alterar o cadastro: ${error.message}`;
-    } finally {
-      removeChiefButton.disabled = false;
     }
   }
 
@@ -3196,12 +3199,20 @@ Esta ação removerá os dados médicos cadastrados.`)) return;
   memberBirth.addEventListener('input', syncGuardianRequirements);
   closeMemberDialog.addEventListener('click', closeMemberForm);
   cancelMemberButton.addEventListener('click', closeMemberForm);
-  removeMemberButton.addEventListener('click', toggleMemberRemoved);
+  removeMemberButton.addEventListener('click', () => toggleDirectoryStatus('member', Number(memberId.value), removeMemberButton));
+  membersList.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-status-id]');
+    if (button) toggleDirectoryStatus('member', Number(button.dataset.statusId));
+  });
   memberShowInactive.addEventListener('change', renderMembers);
   newChiefButton.addEventListener('click', () => openChiefDialog());
   closeChiefDialog.addEventListener('click', closeChiefForm);
   cancelChiefButton.addEventListener('click', closeChiefForm);
-  removeChiefButton.addEventListener('click', toggleChiefRemoved);
+  removeChiefButton.addEventListener('click', () => toggleDirectoryStatus('chief', Number(chiefId.value), removeChiefButton));
+  chiefsList.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-status-id]');
+    if (button) toggleDirectoryStatus('chief', Number(button.dataset.statusId));
+  });
   chiefShowInactive.addEventListener('change', renderChiefs);
   chiefSearch.addEventListener('input', renderChiefs);
   chiefSecaoFilter.addEventListener('change', renderChiefs);
