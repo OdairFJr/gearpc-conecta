@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gearpc-conecta-offline-v144-recrutamento';
+const CACHE_NAME = 'gearpc-conecta-offline-v144-1-recrutamento';
 const PROFILE_CACHE = 'gearpc-conecta-profile-v30';
 const SUPABASE_LIB = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
 const SUPABASE_HOST = 'wewbwrdqubypuwuyvwmv.supabase.co';
@@ -13,7 +13,7 @@ const APP_SHELL = [
   './',
   './index.html',
   './prereg-v141.css?v=141.0',
-  './prereg-schema-v141.js?v=144.0',
+  './prereg-schema-v141.js?v=144.1',
   './prereg-form-v141.js?v=141.0',
   './prereg-admin-v141.js?v=141.0',
   './launcher-v24.html',
