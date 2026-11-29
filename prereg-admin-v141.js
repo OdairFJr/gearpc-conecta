@@ -9,8 +9,8 @@
    pais_nascimento:'birth-country', uf_nascimento:'birth-district-code', cidade_nascimento:'birth-city',
    rg:'rg', orgao_expedidor:'rg-dispatcher', cpf:'cpf', estado_civil:'marital-status',
    religiao:'religion', denominacao:'denomination', escolaridade:'education',
-   profissao:'select-occupation', local_trabalho:'workplace', cep:'address-cep',
-   uf:'address-district-code', cidade:'address-city', endereco:'address',
+   profissao:'select-occupation', local_trabalho:'workplace', uf:'address-district-code',
+   cep:'address-cep', cidade:'address-city', endereco:'address',
    numero:'address-number', complemento:'address-addon', bairro:'address-neighborhood',
    email:'email', email_escoteiros:'scout-id', celular:'cellphone-number', telefone_secundario:'secondary-phone'
  };
@@ -21,7 +21,7 @@
    cidade_nascimento:'responsible-birth-city', estado_civil:'responsible-marital-status',
    cpf:'responsible-cpf', rg:'responsible-rg', orgao_expedidor:'responsible-rg-dispatcher',
    email:'responsible-email', celular:'responsible-cellphone-number', telefone_secundario:'responsible-secondary-phone',
-   cep:'responsible-address-cep', uf:'responsible-address-district', cidade:'responsible-address-city',
+   uf:'responsible-address-district', cep:'responsible-address-cep', cidade:'responsible-address-city',
    endereco:'responsible-address', bairro:'responsible-address-neighborhood', numero:'responsible-address-number',
    complemento:'responsible-address-addon', escolaridade:'responsible-education',
    profissao:'select-responsible-occupation', local_trabalho:'responsible-workplace'
@@ -143,8 +143,23 @@
      const normalized = normalize(value);
      return [...element.options].find(option => option.value && !option.disabled &&
        (normalize(option.textContent) === normalized || normalize(option.value) === normalized ||
+        (element.id.endsWith('address-city') && normalize(option.textContent.replace(/\s*[-–/]\s*[A-Z]{2}\s*$/, '')) === normalized) ||
        (normalized.length === 2 && normalize(option.textContent.split(' - ')[0]) === normalized)));
    }
+   async function fillPostalCode(element, value) {
+     const digits = String(value).replace(/\D/g, '');
+     if (digits.length !== 8) return false;
+     const masked = digits.slice(0, 5) + '-' + digits.slice(5);
+     const target = element.maxLength === 8 ? digits : masked;
+     element.value = target;
+     element.dispatchEvent(new Event('input', {bubbles:true}));
+     element.dispatchEvent(new KeyboardEvent('keyup', {bubbles:true, key:digits.at(-1)}));
+     element.dispatchEvent(new Event('change', {bubbles:true}));
+     element.dispatchEvent(new FocusEvent('blur'));
+     element.dispatchEvent(new FocusEvent('focusout', {bubbles:true}));
+     return element.value.replace(/\D/g, '') === digits;
+   }
+
    const pending = [...payload.pending];
    let filled = 0;
    for (const tab of tabs) {
@@ -154,7 +169,9 @@
      if (tabButton && !tabButton.disabled && tabButton.getClientRects().length) tabButton.click();
      for (const {id, value, label} of fields) {
        let element = byId(id);
-       for (let attempt = 0; attempt < 8 && (!element || element.disabled ||
+       const cityOfResidence = id.endsWith('address-city');
+       const attempts = cityOfResidence ? 36 : 8;
+       for (let attempt = 0; attempt < attempts && (!element || element.disabled ||
            (element.tagName === 'SELECT' && !findOption(element, value))); attempt++) {
          await wait(125);
          element = byId(id);
@@ -169,17 +186,20 @@
          if (element.checked) filled++; else pending.push(label);
          continue;
        }
+       if (id.endsWith('-cep')) {
+         if (await fillPostalCode(element, value)) filled++; else pending.push(label);
+         continue;
+       }
        const option = element.tagName === 'SELECT' ? findOption(element, value) : null;
        if (element.tagName === 'SELECT' && !option) {
          pending.push(label);
          continue;
        }
-       element.value = option ? option.value : String(value);
-       element.dispatchEvent(new Event('input', {bubbles:true}));
-       element.dispatchEvent(new Event('change', {bubbles:true}));
-       if (id.endsWith('-cep')) {
-         element.dispatchEvent(new FocusEvent('blur'));
-         await wait(500);
+       const targetValue = option ? option.value : String(value);
+       if (element.value !== targetValue) {
+         element.value = targetValue;
+         element.dispatchEvent(new Event('input', {bubbles:true}));
+         element.dispatchEvent(new Event('change', {bubbles:true}));
        }
        const matches = option ? element.value === option.value :
          (/cpf|cep|phone/.test(id) ? element.value.replace(/\D/g,'') === String(value).replace(/\D/g,'') : element.value === String(value));
@@ -200,9 +220,9 @@
    const dialog = document.createElement('dialog');
    dialog.className = 'member-dialog attendance-paxtu-dialog';
    dialog.innerHTML = '<div class="dialog-title-row sticky-dialog-header"><h2>Transferir para o PAXTU</h2><button type="button" class="dialog-close" aria-label="Fechar">×</button></div>' +
-     '<div class="attendance-paxtu-content"><ol><li>Na primeira vez, arraste o atalho abaixo para a barra de favoritos (Ctrl+Shift+B no Chrome).</li>' +
+     '<div class="attendance-paxtu-content"><ol><li>Para usar a correção de CEP e cidade, substitua o favorito anterior pelo atalho abaixo (Ctrl+Shift+B no Chrome).</li>' +
      '<li>Copie os dados da ficha e abra Novo Associado no PAXTU.</li><li>Na ficha em branco, clique no favorito e confira os campos antes de salvar.</li></ol>' +
-     '<p><a class="attendance-paxtu-bookmark">GEArPC → Cadastro PAXTU</a></p>' +
+     '<p><a class="attendance-paxtu-bookmark">GEArPC → Cadastro PAXTU (CEP e cidade)</a></p>' +
      '<div class="pc-actions"><button type="button" class="primary">Copiar dados da ficha</button><a target="_blank" rel="noopener">Abrir Novo Associado</a></div>' +
      '<p role="status"></p></div>';
    const [bookmark, openLink] = dialog.querySelectorAll('a');
