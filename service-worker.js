@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gearpc-conecta-offline-v147-adultos-sem-vinculo';
+const CACHE_NAME = 'gearpc-conecta-offline-v148-transferencia-paxtu';
 const PROFILE_CACHE = 'gearpc-conecta-profile-v30';
 const SUPABASE_LIB = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
 const SUPABASE_HOST = 'wewbwrdqubypuwuyvwmv.supabase.co';
@@ -15,7 +15,7 @@ const APP_SHELL = [
   './prereg-v141.css?v=141.0',
   './prereg-schema-v141.js?v=144.1',
   './prereg-form-v141.js?v=145.0',
-  './prereg-admin-v141.js?v=147.0',
+  './prereg-admin-v141.js?v=148.0',
   './launcher-v24.html',
   './offline.html',
   './styles.css?v=143.0',
