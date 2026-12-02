@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gearpc-conecta-offline-v149-endereco-paxtu';
+const CACHE_NAME = 'gearpc-conecta-offline-v150-recrutadores';
 const PROFILE_CACHE = 'gearpc-conecta-profile-v30';
 const SUPABASE_LIB = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
 const SUPABASE_HOST = 'wewbwrdqubypuwuyvwmv.supabase.co';
@@ -13,8 +13,8 @@ const APP_SHELL = [
   './',
   './index.html',
   './prereg-v141.css?v=141.0',
-  './prereg-schema-v141.js?v=144.1',
-  './prereg-form-v141.js?v=145.0',
+  './prereg-schema-v141.js?v=150.0',
+  './prereg-form-v141.js?v=150.0',
   './prereg-admin-v141.js?v=149.0',
   './launcher-v24.html',
   './offline.html',
