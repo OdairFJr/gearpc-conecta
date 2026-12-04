@@ -70,6 +70,7 @@
  const dateFormat=s=>s?new Date(s).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo',
    dateStyle:'short',timeStyle:'short'}):'Não informada';
  const sedeException=row=>!!row&&String(row.titulo||'').trim().toLowerCase()==='encerramento de ano'&&row.tipo==='especial'&&row.atividade_geral===true&&/^sede($|\s)/i.test(String(row.local||'').trim())&&!row.noites_acampadas&&!row.online&&dateLocal(row.data_inicio).slice(0,10)==='2026-12-05'&&dateLocal(row.data_fim).slice(0,10)==='2026-12-05'&&new Date(row.data_fim)>new Date(row.data_inicio);
+ const delegated=row=>chief()&&Number(state.profile?.chefe_id)===15&&Number(row?.responsavel_chefe_id)===15&&sedeException(row);
  const safetyReady=row=>!!row?.plano_seguranca_visit_id||sedeException(row);
  const nowLocal=()=>dateLocal(new Date().toISOString());
  const status=(text)=>{const node=$('externalStatusV107');if(node)node.textContent=text||'';};
@@ -345,7 +346,7 @@
   if(!edit)host.querySelectorAll('input,textarea').forEach(el=>el.disabled=true);
  }
  function canEdit(){return (!editing||['rascunho','ajustes'].includes(editing.status))
-   &&manager(Number($('externalSectionV107')?.value||editing?.secao_id));}
+   &&(delegated(editing)||manager(Number($('externalSectionV107')?.value||editing?.secao_id)));}
 
 
  const normPerson=x=>String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'')
@@ -400,6 +401,32 @@
    jovens:[...chosenYouth].sort((a,b)=>a-b),
    chefes:[...chosenChiefs].sort((a,b)=>a-b)
  };}
+
+ async function openCoordinator(row){
+   const {data:items,error}=await client.from('programacoes_externas_etapas').select('ordem,inicio,fim,titulo,descricao,condutor,materiais').eq('programacao_id',row.id).order('ordem');
+   if(error)throw error;
+   steps=(items||[]).map(item=>({...item,inicio:dateLocal(item.inicio),fim:dateLocal(item.fim)}));
+   const editable=['rascunho','ajustes'].includes(row.status);
+   $('externalEditorV107').innerHTML='<h3>'+esc(row.titulo)+' — roteiro do coordenador</h3><p>Todo o grupo · '+esc(row.local)+' · '+esc(dateFormat(row.data_inicio))+' até '+esc(dateFormat(row.data_fim))+'</p><p>Matheus pode preencher as etapas e enviar ao DME. Dados gerais e participantes são definidos pela administração. Situação: '+esc(STATUS[row.status]||row.status)+'</p>'+(row.parecer_dme?'<aside class="external-notes-v107">'+esc(row.parecer_dme)+'</aside>':'')+'<input type="hidden" id="external_from_v107"><input type="hidden" id="external_to_v107"><div id="externalStagesV107"></div>'+(editable?'<div class="external-form-actions-v107"><button type="button" id="externalAddStageV107">Adicionar etapa</button><button type="button" id="coordSaveV152">Salvar rascunho</button><button type="button" id="coordSendV152">Enviar para conferência do DME</button></div>':'')+'<button type="button" id="externalCancelV107">Fechar</button><p id="externalFormStatusV107" class="external-status-v107" role="status"></p>';
+   $('external_from_v107').value=dateLocal(row.data_inicio);$('external_to_v107').value=dateLocal(row.data_fim);
+   $('externalEditorV107').classList.remove('external-hidden-v107');renderSteps();
+   if(editable){$('coordSaveV152').onclick=()=>saveCoordinator(false);$('coordSendV152').onclick=()=>saveCoordinator(true);}
+   $('externalEditorV107').scrollIntoView({behavior:'smooth',block:'start'});
+ }
+ async function saveCoordinator(send){
+   if(busy||!delegated(editing))return;
+   collectSteps();
+   if(send&&!confirm('Enviar o roteiro para conferência do DME? As etapas ficarão bloqueadas até uma solicitação de ajustes.'))return;
+   busy=true;formStatus('Salvando roteiro...');
+   for(const id of ['coordSaveV152','coordSendV152'])if($(id))$(id).disabled=true;
+   try{
+     const {error}=await client.rpc('salvar_roteiro_encerramento_v152',{p_id:editing.id,p_versao:editing.atualizado_em,p_enviar:send,p_etapas:steps.map(e=>({...e,inicio:timestamp(e.inicio),fim:timestamp(e.fim)}))});
+     if(error)throw error;
+     const id=editing.id;await load();await openEditor(id);formStatus(send?'Roteiro enviado para conferência do DME.':'Rascunho do roteiro salvo.');
+   }catch(e){formStatus('Não foi possível salvar: '+e.message);}
+   finally{busy=false;for(const id of ['coordSaveV152','coordSendV152'])if($(id))$(id).disabled=false;}
+ }
+
  async function openEditor(id){
   if(!state.profile || state.profile.tipo==='responsavel')return;
   formStatus('');
@@ -408,6 +435,7 @@
    if(id&&!row){status('Programação não encontrada. Atualize a lista.');return;}
    editing=row?{...row}:null;
    steps=[];sectionFilter='';chiefFilter='';selectedDirector=Boolean(row?.incluir_diretoria);
+   if(delegated(row)){await openCoordinator(row);return;}
    await ensureCandidates();
    const permitted=admin()?sections:sections.filter(s=>own.includes(Number(s.id)));
    if(!row&&!permitted.length){
