@@ -69,6 +69,8 @@
  const timestamp=s=>s?new Date(s+':00-03:00').toISOString():null;
  const dateFormat=s=>s?new Date(s).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo',
    dateStyle:'short',timeStyle:'short'}):'Não informada';
+ const sedeException=row=>!!row&&String(row.titulo||'').trim().toLowerCase()==='encerramento de ano'&&row.tipo==='especial'&&row.atividade_geral===true&&/^sede($|\s)/i.test(String(row.local||'').trim())&&!row.noites_acampadas&&!row.online&&dateLocal(row.data_inicio).slice(0,10)==='2026-12-05'&&dateLocal(row.data_fim).slice(0,10)==='2026-12-05'&&new Date(row.data_fim)>new Date(row.data_inicio);
+ const safetyReady=row=>!!row?.plano_seguranca_visit_id||sedeException(row);
  const nowLocal=()=>dateLocal(new Date().toISOString());
  const status=(text)=>{const node=$('externalStatusV107');if(node)node.textContent=text||'';};
  const formStatus=text=>{
@@ -507,7 +509,9 @@
          (existing==='em_analise'?'<button type="button" data-dme-action="reprovar">Reprovar atividade</button>':'')+
        '</div><p id="externalDmeStatusV114" class="external-status-v107" role="status"></p></section>':'';
    let safetyOptions='';
-   if(admin() && row?.status==='aprovada') {
+   if(sedeException(row)) {
+     safetyOptions='<aside class="external-notes-v107"><strong>Exceção autorizada para 05/12/2026</strong>Encerramento de ano, todo o grupo, na própria sede e sem pernoite: lançamento de última hora autorizado e plano de segurança dispensado. A aprovação do DME e as autorizações permanecem necessárias.</aside>';
+   } else if(admin() && row?.status==='aprovada') {
      const {data:approved,error:plansError}=await client.rpc('listar_planos_seguranca_externa_v108');
      if(plansError)throw plansError;
      const targetDate=dateLocal(row.data_inicio).slice(0,10);
@@ -584,7 +588,7 @@
     '<p class="full external-notes-v107"><strong>Seções no Paxtu100</strong>'+
     'Marque todas as seções participantes. A opção Ninhada não apareceu na lista do Paxtu100; confira esse caso manualmente.</p>'+
     '<p class="full external-notes-v107"><strong>Segurança de Atividades</strong>'+
-    'Riscos, medidas preventivas, cuidados e plano alternativo são registrados apenas no Plano de Segurança. A atividade só poderá ser publicada após a aprovação do plano pelo DME.</p>'+
+    'Riscos, medidas preventivas, cuidados e plano alternativo são registrados apenas no Plano de Segurança. A publicação exige plano aprovado pelo DME, salvo a exceção pontual de Encerramento de ano na sede, em 05/12/2026, autorizada pelo DME.</p>'+
     '<p class="full external-notes-v107"><strong>Autorização padronizada</strong>O Conecta gera a autorização segundo o modelo institucional. Nenhum texto precisa ser digitado pela chefia.</p>'+
     textField('Orientações e observações','notes',row?.observacoes,true,true)+
     '</div><h3>Seções e participantes</h3>'+
@@ -618,16 +622,16 @@
     (editable?'<button class="external-primary-v107" type="submit" id="externalSaveV107">Salvar rascunho / alterações</button>':'')+
     (editable?'<button type="button" id="externalSendV107">Salvar e enviar ao DME</button>':'')+
 
-    (row?.plano_seguranca_visit_id?'<button type="button" id="externalPreviewAuthV115" aria-expanded="false">Pré-visualizar autorização</button>':'')+
+    (safetyReady(row)?'<button type="button" id="externalPreviewAuthV115" aria-expanded="false">Pré-visualizar autorização</button>':'')+
     (admin()&&existing==='aprovada'?'<button type="button" id="externalPublishV107" '+
-     (!row?.plano_seguranca_visit_id?'disabled title="Vincule um plano de segurança aprovado"':'')+
+     (!safetyReady(row)?'disabled title="Vincule um plano de segurança aprovado"':'')+
      '>Publicar para responsáveis</button>':'')+
     (admin()&&row&&existing==='publicada'?'<button type="button" id="externalCopyPaxtuV110">Copiar para Paxtu100</button>':'')+
     (row&&manager(Number(row.secao_id))&&existing!=='reprovada'?'<button type="button" id="externalRescheduleV135">Alterar datas e horários</button>':'')+
     (admin()&&row?'<button type="button" id="externalDeleteV124">Excluir atividade</button>':'')+
     '<button type="button" id="externalCancelV107">Fechar</button>'+
     '</div><p id="externalFormStatusV107" role="status" class="external-status-v107"></p>'+
-    (row?.plano_seguranca_visit_id?'<section id="externalAuthorizationPreviewV115" class="external-auth-preview-v115 external-hidden-v107" aria-live="polite"></section>':'')+
+    (safetyReady(row)?'<section id="externalAuthorizationPreviewV115" class="external-auth-preview-v115 external-hidden-v107" aria-live="polite"></section>':'')+
     (existing==='publicada'?'<p>Esta programação foi publicada no cadastro de atividades para os responsáveis. Use “Alterar datas e horários” para reagendar e encaminhar para nova conferência.</p>':'')+
     '</form>';
    if(row)$('externalSectionV107').value=String(row.secao_id);
@@ -644,7 +648,7 @@
  function previewAuthorization(){
   const pane=$('externalAuthorizationPreviewV115');
   const btn=$('externalPreviewAuthV115');
-  if(!pane||!editing?.id||!editing.plano_seguranca_visit_id)return;
+  if(!pane||!editing?.id||!safetyReady(editing))return;
   if(!pane.classList.contains('external-hidden-v107')){
     pane.classList.add('external-hidden-v107');
     btn?.setAttribute('aria-expanded','false');
