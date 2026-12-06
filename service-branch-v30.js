@@ -190,7 +190,8 @@
       row.querySelector('.service-calendar-date-v50').textContent = formatDateBR(date);
       row.querySelector('.service-calendar-name-v50').textContent = responsaveis.length ? displayResponsaveis(responsaveis) : 'Sem definição';
       const button = row.querySelector('button');
-      button.textContent = responsaveis.length ? 'Trocar' : 'Definir';
+      if(window.GEARPC_RECESS?.isDate(date)){row.querySelector('.service-calendar-name-v50').textContent='Grupo em recesso';button.disabled=true;}
+      button.textContent = window.GEARPC_RECESS?.isDate(date)?'Recesso':responsaveis.length ? 'Trocar' : 'Definir';
       button.addEventListener('click', () => openDateEditor(date));
       wrap.appendChild(row);
     });
@@ -224,16 +225,17 @@
     const expectedDate = isoDateLocal(nextSaturdayDate());
     const parsed = currentNotice ? safeParseMessage(currentNotice.mensagem) : null;
     const responsaveis = responsaveisFromParsed(parsed);
+    const recess=window.GEARPC_RECESS?.isDate(expectedDate);
     const valid = parsed && parsed.data === expectedDate && responsaveis.length > 0;
     const titleEl = document.getElementById('serviceBranchTitleV30');
     const dateEl = document.getElementById('serviceBranchDateV30');
     const nameEl = document.getElementById('serviceBranchNameV30');
     const adminWrap = document.getElementById('serviceBranchAdminV30');
     const editButton = document.getElementById('serviceBranchEditV30');
-    if (titleEl) titleEl.textContent = serviceHeading();
+    if (titleEl) titleEl.textContent = recess?'Grupo em recesso':serviceHeading();
     if (dateEl) dateEl.textContent = formatDateBR(expectedDate);
     if (nameEl) {
-      nameEl.textContent = valid ? displayResponsaveis(responsaveis) : 'Aguardando definição';
+      nameEl.textContent = recess?'Sem ramo de serviço durante o recesso':valid ? displayResponsaveis(responsaveis) : 'Aguardando definição';
       nameEl.classList.toggle('service-branch-pending-v30', !valid);
     }
     const isAdmin = currentProfile?.tipo === 'administrador';
@@ -386,6 +388,7 @@
   }
 
   async function refreshAll() {
+    await window.GEARPC_RECESS?.ready();
     if (!client) return;
     const hasProfile = await loadProfile();
     if (!hasProfile) return;
