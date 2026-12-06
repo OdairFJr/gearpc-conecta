@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gearpc-conecta-offline-v152-coordenador';
+const CACHE_NAME = 'gearpc-conecta-offline-v153-recesso';
 const PROFILE_CACHE = 'gearpc-conecta-profile-v30';
 const SUPABASE_LIB = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
 const SUPABASE_HOST = 'wewbwrdqubypuwuyvwmv.supabase.co';
@@ -10,6 +10,7 @@ const CRITICAL_OFFLINE = [
 ];
 
 const APP_SHELL = [
+  './group-recess-v153.js?v=153.0',
   './',
   './index.html',
   './prereg-v141.css?v=141.0',
@@ -37,9 +38,9 @@ const APP_SHELL = [
   './programming-transfer-paxtu-v42.js?v=42.1',
   './programming-permissions-v24.js',
   './programming-ai-fixes-v27-1.js',
-  './programming-review-v28.js?v=142.0',
+  './programming-review-v28.js?v=153.0',
   './programming-review-home-v55.js?v=102.0',
-  './programming-deadline-v28-1.js?v=28.2',
+  './programming-deadline-v28-1.js?v=153.0',
   './programming-release-v28-2.js',
   './programming-language-v31-1.js',
   './admin-reports-v29.js?v=29.3',
@@ -54,9 +55,9 @@ const APP_SHELL = [
   './apf-test-gate-v52-1.js',
   './apf-formacao-v53.js',
   './admin-activity-v27.js',
-  './service-branch-v30.js?v=50.1',
-  './service-branch-exceptions-pilot-v64.js?v=67.2',
-  './programming-weekly-notices-v70.js?v=70.4',
+  './service-branch-v30.js?v=153.0',
+  './service-branch-exceptions-pilot-v64.js?v=153.0',
+  './programming-weekly-notices-v70.js?v=153.0',
   './activity-materials-pilot-v63.js?v=63.2',
   './birthday-pilot-v61.js?v=61.1',
   './cycle-calendar-builder-v83.js?v=83.1',
@@ -154,11 +155,11 @@ async function withRuntimeModules(response) {
   if (!html.includes('admin-activity-v27.js')) {
     html = html.replace('</body>', '  <script src="admin-activity-v27.js"></script>\n</body>');
   }
-  if (!html.includes('programming-review-v28.js')) {
-    html = html.replace('</body>', '  <script src="programming-review-v28.js?v=142.0"></script>\n</body>');
+  if (!html.includes('programming-review-v28.js?v=153.0')) {
+    html = html.replace('</body>', '  <script src="programming-review-v28.js?v=153.0"></script>\n</body>');
   }
-  if (!html.includes('programming-deadline-v28-1.js')) {
-    html = html.replace('</body>', '  <script src="programming-deadline-v28-1.js"></script>\n</body>');
+  if (!html.includes('programming-deadline-v28-1.js?v=153.0')) {
+    html = html.replace('</body>', '  <script src="programming-deadline-v28-1.js?v=153.0"></script>\n</body>');
   }
   if (!html.includes('programming-release-v28-2.js')) {
     html = html.replace('</body>', '  <script src="programming-release-v28-2.js"></script>\n</body>');
@@ -169,14 +170,14 @@ async function withRuntimeModules(response) {
   if (!html.includes('admin-reports-access-v29-1.js')) {
     html = html.replace('</body>', '  <script src="admin-reports-access-v29-1.js"></script>\n</body>');
   }
-  if (!html.includes('service-branch-v30.js')) {
-    html = html.replace('</body>', '  <script src="service-branch-v30.js?v=50.1"></script>\n</body>');
+  if (!html.includes('service-branch-v30.js?v=153.0')) {
+    html = html.replace('</body>', '  <script src="service-branch-v30.js?v=153.0"></script>\n</body>');
   }
-  if (!html.includes('service-branch-exceptions-pilot-v64.js')) {
-    html = html.replace('</body>', '  <script src="service-branch-exceptions-pilot-v64.js?v=67.2"></script>\n</body>');
+  if (!html.includes('service-branch-exceptions-pilot-v64.js?v=153.0')) {
+    html = html.replace('</body>', '  <script src="service-branch-exceptions-pilot-v64.js?v=153.0"></script>\n</body>');
   }
-  if (!html.includes('programming-weekly-notices-v70.js')) {
-    html = html.replace('</body>', '  <script src="programming-weekly-notices-v70.js?v=70.4"></script>\n</body>');
+  if (!html.includes('programming-weekly-notices-v70.js?v=153.0')) {
+    html = html.replace('</body>', '  <script src="programming-weekly-notices-v70.js?v=153.0"></script>\n</body>');
   }
   if (!html.includes('activity-materials-pilot-v63.js')) {
     html = html.replace('</body>', '  <script src="activity-materials-pilot-v63.js?v=63.2"></script>\n</body>');
