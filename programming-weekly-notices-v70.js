@@ -69,6 +69,7 @@
   }
 
   async function loadNotices() {
+    await window.GEARPC_RECESS?.ready();
     const el = host();
     if (!el) return;
 
@@ -91,7 +92,7 @@
 
       if (error) throw error;
 
-      const active = data || [];
+      const active = (data || []).filter(n=>!window.GEARPC_RECESS?.isDate(n.data_referencia));
 
       el.innerHTML = active.map((notice) => {
         const overdue = notice.tipo === 'cancelamento_programacao';
