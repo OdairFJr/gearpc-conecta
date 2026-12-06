@@ -140,6 +140,7 @@
   }
 
   async function loadReminders() {
+    await window.GEARPC_RECESS?.ready();
     if (!state.user?.id || !isChief()) {
       const host = $('weeklyProgrammingReminders');
       if (host) host.innerHTML = '';
@@ -153,6 +154,7 @@
       .eq('tipo', REMINDER_TYPE)
       .eq('lida', false)
       .order('criado_em', { ascending: false });
+    if(notices)notices.splice(0,notices.length,...notices.filter(n=>!window.GEARPC_RECESS?.isDate(n.data_referencia)));
     if (error || !notices?.length) {
       const host = $('weeklyProgrammingReminders');
       if (host) host.innerHTML = '';
@@ -380,6 +382,8 @@
     const panel = ensureProgrammingPanel();
     if (!panel || !state.profile) return;
     const saturday = nextSaturdayYmd();
+    await window.GEARPC_RECESS?.ready();
+    if(window.GEARPC_RECESS?.isDate(saturday)){panel.className='program-weekly-review';panel.innerHTML='<h3>Grupo em recesso</h3><p>Não há cobrança de programação durante o recesso.</p>';return;}
 
     if (!isAdmin() && !isChief()) {
       panel.className = 'program-deadline-note';
