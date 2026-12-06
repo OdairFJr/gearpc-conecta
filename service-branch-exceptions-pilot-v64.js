@@ -137,6 +137,7 @@
   function decorateCalendar() {
     document.querySelectorAll('#serviceCalendarListV50 .service-calendar-row-v50').forEach((row) => {
       const date = calendarDate(row);
+      if (window.GEARPC_RECESS?.isDate(date))return;
       if (!date || exceptions.get(date)?.situacao !== 'nenhuma_secao_sede') return;
       const name = row.querySelector('.service-calendar-name-v50');
       const button = row.querySelector('.service-calendar-edit-v50');
@@ -146,6 +147,7 @@
   }
 
   function applyCard() {
+    if(window.GEARPC_RECESS?.isDate(isoDateLocal(nextSaturdayDate())))return;
     const date = isoDateLocal(nextSaturdayDate());
     const special = exceptions.get(date)?.situacao === 'nenhuma_secao_sede';
     const card = $('serviceBranchCardV30');
