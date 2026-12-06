@@ -54,6 +54,7 @@
   }
 
   async function loadCancellationNotices() {
+    await window.GEARPC_RECESS?.ready();
     if (!state.user?.id || !isChief()) {
       const host = $('weeklyProgrammingCancellations');
       if (host) host.innerHTML = '';
@@ -87,7 +88,7 @@
       .filter((notice) => !currentSectionIds.has(Number(notice.secao_id)))
       .map((notice) => Number(notice.id))
       .filter(Boolean);
-    const active = data.filter((notice) => currentSectionIds.has(Number(notice.secao_id)));
+    const active = data.filter((notice) => currentSectionIds.has(Number(notice.secao_id))&&!window.GEARPC_RECESS?.isDate(notice.data_referencia));
 
     if (staleIds.length) {
       await client.from('notificacoes')
