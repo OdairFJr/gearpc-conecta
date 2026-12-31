@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gearpc-conecta-offline-v153-recesso';
+const CACHE_NAME = 'gearpc-conecta-offline-v154-instalar';
 const PROFILE_CACHE = 'gearpc-conecta-profile-v30';
 const SUPABASE_LIB = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
 const SUPABASE_HOST = 'wewbwrdqubypuwuyvwmv.supabase.co';
@@ -10,6 +10,7 @@ const CRITICAL_OFFLINE = [
 ];
 
 const APP_SHELL = [
+  './install-app-v154.js?v=154.0',
   './group-recess-v153.js?v=153.0',
   './',
   './index.html',
