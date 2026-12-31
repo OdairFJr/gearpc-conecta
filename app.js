@@ -1519,6 +1519,7 @@
     memberDetailBody.querySelectorAll('[data-edit-visit]').forEach((button) => button.addEventListener('click', () => openVisitDialog(m.id, Number(button.dataset.editVisit))));
     memberDetailBody.querySelectorAll('[data-delete-visit]').forEach((button) => button.addEventListener('click', () => deleteVisit(Number(button.dataset.deleteVisit), m.id)));
     memberDetailBody.querySelector('[data-edit-medical]')?.addEventListener('click', () => openMedicalDialog(m.id));
+    window.GEARPC_PAXTU_DATA_V155?.(memberDetailBody,m.registro_paxtu);
     if (!memberDetailDialog.open) memberDetailDialog.showModal();
   }
 
@@ -1915,6 +1916,7 @@
     `;
     chiefDetailAdminActions.classList.toggle('hidden', state.profile?.tipo !== 'administrador');
     chiefDetailBody.querySelector('[data-edit-chief-medical]')?.addEventListener('click', () => openChiefMedicalDialog(c.id));
+    window.GEARPC_PAXTU_DATA_V155?.(chiefDetailBody,c.registro_paxtu);
     if (!chiefDetailDialog.open) chiefDetailDialog.showModal();
   }
 
