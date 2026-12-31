@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gearpc-conecta-offline-v154-instalar';
+const CACHE_NAME = 'gearpc-conecta-offline-v155-dados-paxtu';
 const PROFILE_CACHE = 'gearpc-conecta-profile-v30';
 const SUPABASE_LIB = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
 const SUPABASE_HOST = 'wewbwrdqubypuwuyvwmv.supabase.co';
@@ -10,6 +10,7 @@ const CRITICAL_OFFLINE = [
 ];
 
 const APP_SHELL = [
+  './paxtu-dados-v155.js?v=155.0',
   './install-app-v154.js?v=154.0',
   './group-recess-v153.js?v=153.0',
   './',
@@ -22,7 +23,7 @@ const APP_SHELL = [
   './offline.html',
   './styles.css?v=143.0',
   './ideas-data.js?v=23.0',
-  './app.js?v=143.0',
+  './app.js?v=155.0',
   './admin-responsible-batch.js?v=3',
   './adult-activities-navigation-v1.js?v=1.4',
   './programacao.js?v=142.0',
