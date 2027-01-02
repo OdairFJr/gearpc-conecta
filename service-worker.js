@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gearpc-conecta-offline-v157-calendario-ramos';
+const CACHE_NAME = 'gearpc-conecta-offline-v158-calendario-chefia';
 const PROFILE_CACHE = 'gearpc-conecta-profile-v30';
 const SUPABASE_LIB = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
 const SUPABASE_HOST = 'wewbwrdqubypuwuyvwmv.supabase.co';
@@ -66,7 +66,7 @@ const APP_SHELL = [
   './cycle-program-pilot-v80-loader.js?v=84.5',
   './cycle-program-pilot-v84.js?v=84.1',
   './cycle-program-import-v84.js?v=84.3',
-  './annual-calendar-v80.js?v=80.8',
+  './annual-calendar-v80.js?v=80.9',
   './responsible-first-access-v90.js?v=140.0',
   './responsible-data-monitor-v91.js?v=140.0',
   './responsible-medical-edit-v95.js?v=140.0',
@@ -197,7 +197,7 @@ async function withRuntimeModules(response) {
     html = html.replace('</body>', '  <script src="responsible-medical-edit-v95.js?v=140.0"></script>\n</body>');
   }
   if (!html.includes('annual-calendar-v80.js')) {
-    html = html.replace('</body>', '  <script src="annual-calendar-v80.js?v=80.8"></script>\n</body>');
+    html = html.replace('</body>', '  <script src="annual-calendar-v80.js?v=80.9"></script>\n</body>');
   }
   if (!html.includes('programming-language-v31-1.js')) {
     html = html.replace('</body>', '  <script src="programming-language-v31-1.js"></script>\n</body>');
