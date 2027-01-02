@@ -1,7 +1,16 @@
 (() => {
   const YEAR = 2027;
-  const ACTIVITY_SCOPES = ['Mundial', 'Nacional', 'Regional', 'Interdistrital', 'Distrital', 'Intergrupos', 'Grupo', 'Por ramos'];
+  const ACTIVITY_SCOPES = ['Mundial', 'Nacional', 'Regional', 'Interdistrital', 'Distrital', 'Intergrupos', 'Grupo'];
   const ALLOWED_ACTIVITY_SCOPES = new Set(ACTIVITY_SCOPES);
+  // "Por ramos" é apenas o discriminador interno de abrangência; o usuário marca os ramos.
+  const BRANCH_ONLY_SCOPE = 'Por ramos';
+  const BRANCHES = [
+    { id: 1, name: 'Filhotes' },
+    { id: 2, name: 'Lobinho' },
+    { id: 3, name: 'Escoteiro' },
+    { id: 4, name: 'Sênior' },
+    { id: 5, name: 'Pioneiro' }
+  ];
   const SOURCE_LABEL = 'Calendário Regional Escoteiro 2027 • SC • Versão 1 • 30/09/2026';
 
   // Mantido para usuários reais enquanto a nova versão permanece em teste.
@@ -97,6 +106,44 @@
     return `calendar-scope-${normalize(scope).replace(/[^a-z]/g, '')}`;
   }
 
+  function branchIdsForEvent(event) {
+    const ids = new Set(Array.isArray(event?.ramo_ids) ? event.ramo_ids.map(Number) : []);
+    return BRANCHES.filter((branch) => ids.has(branch.id)).map((branch) => branch.id);
+  }
+
+  function selectedBranchIds() {
+    return BRANCHES.filter((branch) => $('calendarEventBranch' + branch.id)?.checked).map((branch) => branch.id);
+  }
+
+  function setSelectedBranches(ids) {
+    for (const branch of BRANCHES) {
+      const checkbox = $('calendarEventBranch' + branch.id);
+      if (checkbox) checkbox.checked = ids.includes(branch.id);
+    }
+  }
+
+  function onGeneralScopeChange() {
+    // Grupo significa todos; uma seleção específica deixa de se aplicar nesse caso.
+    if ($('calendarEventScope')?.value === 'Grupo') setSelectedBranches([]);
+  }
+
+  function onBranchChange() {
+    // Marcar um ramo em uma nova atividade substitui a abrangência padrão Grupo.
+    const scope = $('calendarEventScope');
+    if (scope?.value === 'Grupo' && selectedBranchIds().length) scope.value = '';
+  }
+
+  function renderActivityScopeBadges(event) {
+    const ids = branchIdsForEvent(event);
+    const labels = BRANCHES.filter((branch) => ids.includes(branch.id))
+      .map((branch) => `<span class="calendar-scope calendar-scope-porramos">${esc(branch.name)}</span>`);
+    if (event.abrangencia !== BRANCH_ONLY_SCOPE) {
+      labels.unshift(`<span class="calendar-scope ${scopeClass(event.abrangencia)}">${esc(event.abrangencia)}</span>`);
+    }
+    if (!labels.length) labels.push('<span class="calendar-scope calendar-scope-porramos">Ramos a definir</span>');
+    return labels.join('');
+  }
+
   function addStyles() {
     if ($('annualCalendarStyles')) return;
     const style = document.createElement('style');
@@ -131,7 +178,7 @@
       .calendar-event-actions{margin-top:8px;display:flex;gap:7px;flex-wrap:wrap}
       .calendar-event-action{border:1px solid #cbd7e2;border-radius:8px;padding:5px 8px;background:#fff;color:#17324d;font-size:.72rem;font-weight:850;cursor:pointer}
       .calendar-event-action.danger{border-color:#efc7c7;color:#9a2f2f;background:#fff7f7}
-      .calendar-event-dialog{width:min(92vw,560px);border:0;border-radius:18px;padding:0;box-shadow:0 24px 70px rgba(0,0,0,.28)}
+      .calendar-event-dialog{width:min(92vw,560px);max-height:92vh;overflow:auto;border:0;border-radius:18px;padding:0;box-shadow:0 24px 70px rgba(0,0,0,.28)}
       .calendar-event-dialog::backdrop{background:rgba(3,20,38,.62)}
       .calendar-event-dialog-card{padding:20px}
       .calendar-event-dialog h3{margin:0 0 4px;color:#0a376c}
@@ -141,6 +188,13 @@
       .calendar-event-form label.wide{grid-column:1/-1}
       .calendar-event-form input,.calendar-event-form select,.calendar-event-form textarea{width:100%;box-sizing:border-box;border:1px solid #c7d3df;border-radius:10px;padding:9px 10px;background:#fff;font:inherit}
       .calendar-event-form textarea{min-height:78px;resize:vertical}
+      .calendar-branch-fieldset{grid-column:1/-1;min-width:0;margin:0;padding:10px 12px 12px;border:1px solid #c7d3df;border-radius:10px}
+      .calendar-branch-fieldset legend{padding:0 5px;color:#53687b;font-size:.8rem;font-weight:850}
+      .calendar-branch-hint{display:block;margin:0 0 8px;color:#627689;font-size:.76rem;line-height:1.4}
+      .calendar-branch-choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px}
+      .calendar-event-form .calendar-branch-choice{display:flex;align-items:center;gap:8px;min-height:38px;padding:6px 9px;box-sizing:border-box;border:1px solid #dbe4ee;border-radius:9px;font-size:.85rem;color:#17324d;cursor:pointer}
+      .calendar-event-form .calendar-branch-choice:has(input:checked){border-color:#497bb0;background:#edf5ff}
+      .calendar-event-form .calendar-branch-choice input[type=checkbox]{appearance:auto;width:18px;height:18px;min-width:18px;min-height:18px;margin:0;padding:0;accent-color:#0a376c;cursor:pointer}
       .calendar-event-dialog-actions{grid-column:1/-1;display:flex;justify-content:flex-end;gap:8px;margin-top:4px}
       .calendar-event-dialog-actions button{border:0;border-radius:10px;padding:9px 12px;font-weight:900;cursor:pointer}
       .calendar-event-cancel{background:#e9eef3;color:#17324d}.calendar-event-save{background:#0a376c;color:#fff}
@@ -206,7 +260,7 @@
           <div class="calendar-event-main">
             <div class="calendar-event-title-row">
               <span class="calendar-event-title">${esc(event.atividade)}</span>
-              <span class="calendar-scope ${scopeClass(event.abrangencia)}">${esc(event.abrangencia)}</span>
+              ${renderActivityScopeBadges(event)}
             </div>
             ${place || note ? `<div class="calendar-event-meta">${place}${note}</div>` : ''}
             ${isAdmin() && isPreviewProfile() && event.id ? `
@@ -232,7 +286,7 @@
 
     if (title) title.textContent = 'Calendário de Atividades 2027';
     if (source) {
-      source.textContent = [...ACTIVITY_SCOPES, YEAR].join(' • ');
+      source.textContent = [...ACTIVITY_SCOPES, 'Filhotes', 'Lobinho', 'Escoteiro', 'Sênior', 'Pioneiro', YEAR].join(' • ');
       source.classList.remove('test');
     }
     note?.classList.remove('hidden');
@@ -254,7 +308,8 @@
     $('calendarEventStart').value = event?.data_inicio || '';
     $('calendarEventEnd').value = event?.data_fim || '';
     $('calendarEventName').value = event?.atividade || '';
-    $('calendarEventScope').value = event?.abrangencia || 'Grupo';
+    $('calendarEventScope').value = event?.abrangencia === BRANCH_ONLY_SCOPE ? '' : (event?.abrangencia || 'Grupo');
+    setSelectedBranches(branchIdsForEvent(event));
     $('calendarEventLocal').value = event?.local || '';
     $('calendarEventNotes').value = event?.observacoes || '';
     $('calendarEventMessage').textContent = '';
@@ -273,7 +328,9 @@
     const start = $('calendarEventStart')?.value || '';
     const end = $('calendarEventEnd')?.value || '';
     const activity = $('calendarEventName')?.value?.trim() || '';
-    const scope = $('calendarEventScope')?.value || 'Grupo';
+    const generalScope = $('calendarEventScope')?.value || '';
+    const branchIds = selectedBranchIds();
+    const scope = generalScope || BRANCH_ONLY_SCOPE;
     const local = $('calendarEventLocal')?.value?.trim() || '';
     const notes = $('calendarEventNotes')?.value?.trim() || '';
     const message = $('calendarEventMessage');
@@ -288,8 +345,16 @@
       return;
     }
 
-    if (!ALLOWED_ACTIVITY_SCOPES.has(scope)) {
+    if (generalScope && !ALLOWED_ACTIVITY_SCOPES.has(generalScope)) {
       if (message) message.textContent = 'Abrangência inválida.';
+      return;
+    }
+    if (!generalScope && !branchIds.length) {
+      if (message) message.textContent = 'Selecione uma abrangência geral ou pelo menos um ramo.';
+      return;
+    }
+    if (generalScope === 'Grupo' && branchIds.length) {
+      if (message) message.textContent = 'Para uma atividade de todo o grupo, não selecione ramos específicos.';
       return;
     }
 
@@ -300,6 +365,7 @@
       data_fim: end || null,
       atividade: activity,
       abrangencia: scope,
+      ramo_ids: branchIds.length ? branchIds : null,
       local: local || null,
       observacoes: notes || null,
       atualizado_em: new Date().toISOString()
@@ -322,7 +388,6 @@
         const { error } = await c.from('calendario_eventos').insert({
           ...payload,
           secao_id: null,
-          ramo_ids: null,
           fonte: 'Cadastro manual do administrador',
           versao_fonte: 'GEArPC Conecta',
           em_teste: false
@@ -442,14 +507,22 @@
             <label class="wide">Atividade
               <input id="calendarEventName" type="text" maxlength="220" required>
             </label>
-            <label>Abrangência
+            <label>Abrangência geral
               <select id="calendarEventScope">
+                <option value="">Sem abrangência geral</option>
                 ${ACTIVITY_SCOPES.map((scope) => `<option${scope === 'Grupo' ? ' selected' : ''}>${esc(scope)}</option>`).join('')}
               </select>
             </label>
             <label>Local
               <input id="calendarEventLocal" type="text" maxlength="160">
             </label>
+            <fieldset class="calendar-branch-fieldset">
+              <legend>Ramos participantes</legend>
+              <small class="calendar-branch-hint">Marque um ou mais ramos quando a atividade não for para o grupo inteiro.</small>
+              <div class="calendar-branch-choices">
+                ${BRANCHES.map((branch) => `<label class="calendar-branch-choice"><input type="checkbox" id="calendarEventBranch${branch.id}" value="${branch.id}"><span>${esc(branch.name)}</span></label>`).join('')}
+              </div>
+            </fieldset>
             <label class="wide">Observações
               <textarea id="calendarEventNotes" maxlength="600"></textarea>
             </label>
@@ -476,6 +549,8 @@
     });
     $('calendarAddEventButton')?.addEventListener('click', () => openCalendarEventDialog());
     $('calendarEventCancel')?.addEventListener('click', closeCalendarEventDialog);
+    $('calendarEventScope')?.addEventListener('change', onGeneralScopeChange);
+    BRANCHES.forEach((branch) => $('calendarEventBranch' + branch.id)?.addEventListener('change', onBranchChange));
     $('calendarEventForm')?.addEventListener('submit', (event) => {
       event.preventDefault();
       void saveCalendarEvent();
