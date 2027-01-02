@@ -32,7 +32,8 @@
   const state = {
     events: [],
     loaded: false,
-    editingEventId: null
+    editingEventId: null,
+    editingCategory: 'atividade'
   };
 
   function runtime() { return window.GEARPC_RUNTIME || null; }
@@ -318,17 +319,22 @@
     if (body) body.innerHTML = renderTimeline(activityEventsForCurrentView());
   }
 
-  function openCalendarEventDialog(eventId = null) {
-    if (!isAdmin() || !isPreviewProfile()) return;
+  function openCalendarEventDialog(eventId = null, category = 'atividade') {
+    if (!isAdmin() || !isPreviewProfile() || !['atividade','formacao'].includes(category)) return;
     const dialog = $('calendarEventDialog');
-    if (!dialog) return;
+    if (!dialog || $('calendarEventSave')?.disabled) return;
 
-    state.editingEventId = eventId ? Number(eventId) : null;
-    const event = state.editingEventId
-      ? state.events.find((item) => Number(item.id) === state.editingEventId && item.categoria === 'atividade' && !item.secao_id)
-      : null;
+    const id = eventId ? Number(eventId) : null;
+    const event = id ? state.events.find((item) => Number(item.id) === id && item.categoria === category && !item.secao_id) : null;
+    if (id && !event) return;
+    state.editingEventId = id;
+    state.editingCategory = category;
+    const training = category === 'formacao';
 
-    $('calendarEventDialogTitle').textContent = event ? 'Editar atividade' : 'Nova atividade';
+    $('calendarEventDialogTitle').textContent = training
+      ? (event ? 'Editar curso ou capacitação' : 'Novo curso ou capacitação')
+      : (event ? 'Editar atividade' : 'Nova atividade');
+    $('calendarEventNameLabel').textContent = training ? 'Curso ou capacitação' : 'Atividade';
     $('calendarEventStart').value = event?.data_inicio || '';
     $('calendarEventEnd').value = event?.data_fim || '';
     $('calendarEventName').value = event?.atividade || '';
@@ -348,10 +354,14 @@
     const dialog = $('calendarEventDialog');
     if (dialog?.open) dialog.close();
     state.editingEventId = null;
+    state.editingCategory = 'atividade';
   }
 
   async function saveCalendarEvent() {
     if (!isAdmin() || !isPreviewProfile()) return;
+    const category = state.editingCategory;
+    const editingId = state.editingEventId;
+    if (!['atividade','formacao'].includes(category) || $('calendarEventSave')?.disabled) return;
     const start = $('calendarEventStart')?.value || '';
     const end = $('calendarEventEnd')?.value || '';
     const activity = $('calendarEventName')?.value?.trim() || '';
@@ -365,7 +375,7 @@
     const save = $('calendarEventSave');
 
     if (!start || !activity) {
-      if (message) message.textContent = 'Informe a data inicial e o nome da atividade.';
+      if (message) message.textContent = 'Informe a data inicial e o nome.';
       return;
     }
     if (end && end < start) {
@@ -388,7 +398,7 @@
 
     const payload = {
       ano: YEAR,
-      categoria: 'atividade',
+      categoria: category,
       data_inicio: start,
       data_fim: end || null,
       atividade: activity,
@@ -402,17 +412,20 @@
     };
 
     save.disabled = true;
+    $('calendarEventCancel').disabled = true;
     if (message) message.textContent = 'Salvando…';
 
     try {
       const c = client();
-      if (state.editingEventId) {
+      if (editingId) {
         const { error } = await c.from('calendario_eventos')
           .update(payload)
-          .eq('id', state.editingEventId)
+          .eq('id', editingId)
           .eq('ano', YEAR)
-          .eq('categoria', 'atividade')
-          .is('secao_id', null);
+          .eq('categoria', category)
+          .is('secao_id', null)
+          .select('id')
+          .single();
         if (error) throw error;
       } else {
         const { error } = await c.from('calendario_eventos').insert({
@@ -425,13 +438,20 @@
         if (error) throw error;
       }
 
-      await loadPreviewEvents(true);
       closeCalendarEventDialog();
-      renderActivityCalendar();
+      try {
+        await loadPreviewEvents(true);
+        renderActivityCalendar();
+        renderTrainingCalendar();
+      } catch {
+        state.loaded = false;
+        window.alert('Registro salvo. Não foi possível atualizar a lista agora; reabra o calendário para consultar.');
+      }
     } catch (error) {
       if (message) message.textContent = `Não foi possível salvar: ${error.message || error}`;
     } finally {
       save.disabled = false;
+      $('calendarEventCancel').disabled = false;
     }
   }
 
@@ -466,6 +486,7 @@
   function renderTrainingCalendar() {
     const host = $('trainingCalendarRows');
     if (!host) return;
+    $('trainingCalendarAdminTools')?.classList.toggle('hidden', !isAdmin());
     const rows = trainingRows();
     if (!rows.length) {
       host.innerHTML = '<div class="calendar-empty">Nenhum curso ou capacitação cadastrado.</div>';
@@ -483,7 +504,10 @@
       html += `
         <div class="training-row">
           <div><strong>${esc(formatRange(event.data_inicio, event.data_fim))}</strong></div>
-          <div><strong>${esc(event.atividade)}</strong><br>${renderActivityScopeBadges(event)}</div>
+          <div><strong>${esc(event.atividade)}</strong><br>${renderActivityScopeBadges(event)}
+            ${event.observacoes ? `<div class="calendar-event-meta">${esc(event.observacoes)}</div>` : ''}
+            ${isAdmin() && isPreviewProfile() && event.id && !event.secao_id ? `<div class="calendar-event-actions"><button class="calendar-event-action" type="button" data-training-edit="${Number(event.id)}">Editar</button></div>` : ''}
+          </div>
           <div><small>${esc(event.local || 'A definir')}</small></div>
         </div>`;
     }
@@ -534,7 +558,7 @@
             <label>Data final
               <input id="calendarEventEnd" type="date">
             </label>
-            <label class="wide">Atividade
+            <label class="wide"><span id="calendarEventNameLabel">Atividade</span>
               <input id="calendarEventName" type="text" maxlength="220" required>
             </label>
             <label>Nível da atividade
@@ -569,6 +593,8 @@
       <footer class="app-footer">GEArPC Conecta • Grupo Escoteiro do Ar Paulo Carzino</footer>
     `;
     shell.appendChild(view);
+    // O mesmo diálogo é usado nas duas agendas, fora das seções ocultáveis.
+    shell.appendChild($('calendarEventDialog'));
 
     $('annualCalendarBackButton')?.addEventListener('click', () => {
       view.classList.add('hidden');
@@ -598,7 +624,14 @@
       if (del) void deleteCalendarEvent(Number(del.dataset.calendarDelete));
     });
     $('calendarEventDialog')?.addEventListener('click', (event) => {
-      if (event.target === $('calendarEventDialog')) closeCalendarEventDialog();
+      if (event.target === $('calendarEventDialog') && !$('calendarEventSave')?.disabled) closeCalendarEventDialog();
+    });
+    $('calendarEventDialog')?.addEventListener('cancel', (event) => {
+      if ($('calendarEventSave')?.disabled) event.preventDefault();
+      else {
+        state.editingEventId = null;
+        state.editingCategory = 'atividade';
+      }
     });
   }
 
@@ -621,16 +654,25 @@
           <div class="eyebrow dark">FORMAÇÃO E CAPACITAÇÃO</div>
           <h2>Cursos e Capacitações 2027</h2>
           <p>Agenda separada do calendário das seções.</p>
-          <span class="annual-calendar-source">Regional SC + Nacional • 2027</span>
+          <span class="annual-calendar-source">Formações e capacitações • 2027</span>
         </div>
       </section>
 
-      <div class="calendar-test-note">${esc(SOURCE_LABEL)}. Documento sujeito a alterações.</div>
+      <div class="calendar-test-note">${esc(SOURCE_LABEL)}. Inclui também lançamentos manuais; documento sujeito a alterações.</div>
+      <section id="trainingCalendarAdminTools" class="calendar-admin-tools hidden">
+        <div><strong>Gerenciar cursos e capacitações</strong><span>Cadastro e edição manual pelo administrador.</span></div>
+        <button id="trainingCalendarAddButton" class="calendar-admin-primary" type="button">＋ Novo curso</button>
+      </section>
       <section id="trainingCalendarRows" class="training-calendar-card"></section>
       <footer class="app-footer">GEArPC Conecta • Grupo Escoteiro do Ar Paulo Carzino</footer>
     `;
     shell.appendChild(view);
 
+    $('trainingCalendarAddButton')?.addEventListener('click', () => openCalendarEventDialog(null, 'formacao'));
+    $('trainingCalendarRows')?.addEventListener('click', (event) => {
+      const edit = event.target.closest('[data-training-edit]');
+      if (edit) openCalendarEventDialog(Number(edit.dataset.trainingEdit), 'formacao');
+    });
     $('trainingCalendarBackButton')?.addEventListener('click', () => {
       view.classList.add('hidden');
       dashboard.classList.remove('hidden');
@@ -708,6 +750,7 @@
         if (!login.classList.contains('hidden')) {
           $('annualCalendarView')?.classList.add('hidden');
           $('trainingCalendarView')?.classList.add('hidden');
+          closeCalendarEventDialog();
         }
       });
       observer.observe(login, { attributes: true, attributeFilter: ['class'] });
