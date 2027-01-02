@@ -26,6 +26,21 @@
   let request = 0;
 
   let managerUserId = null;
+  let editingActivityId = null;
+  let editingBaseline = null;
+  let activityId = crypto.randomUUID();
+  const submit = form.querySelector('[type="submit"]');
+  // Também funciona quando o navegador ainda estiver com o HTML antigo em cache.
+  const cancelEdit = element('adultActivityCancelEdit') || (() => {
+    const btn = document.createElement('button');
+    btn.id = 'adultActivityCancelEdit';
+    btn.type = 'button';
+    btn.className = 'cancel-button hidden';
+    btn.textContent = 'Cancelar edição';
+    submit.after(btn);
+    return btn;
+  })();
+  const formTitle = element('adultActivityFormTitle') || form.querySelector('legend');
 
   function canManageActivities() {
     return canViewActivities() && managerUserId === state.user.id;
@@ -209,7 +224,13 @@
       append(participants, 'summary', 'Participantes');
       append(participants, 'p', activity.participantes.join('\n'));
     }
-    if (canManageActivities()) addEvaluation(activity, card);
+    if (canManageActivities()) {
+      const edit = append(card, 'button', 'Editar');
+      edit.type = 'button';
+      edit.className = 'mini-primary';
+      edit.addEventListener('click', () => startEditing(activity));
+      addEvaluation(activity, card);
+    }
   }
 
   async function refresh() {
@@ -238,8 +259,7 @@
     if (!canViewActivities() && !isPioneer()) {
       managerUserId = null;
       request += 1;
-      form.reset();
-      steps.replaceChildren();
+      resetEditor();
       list.replaceChildren();
       message.textContent = '';
       listMessage.textContent = '';
@@ -290,23 +310,82 @@
     window.scrollTo(0, 0);
   });
 
-  element('adultActivityAddStep').addEventListener('click', () => {
+  function addStep(existing = null, focus = false) {
     const step = element('adultActivityStepTemplate').content.firstElementChild.cloneNode(true);
     step.querySelector('button').addEventListener('click', () => step.remove());
+    if (existing) {
+      step.querySelector('[name="etapa_nome"]').value = existing.nome || existing.etapa || '';
+      step.querySelector('[name="etapa_formador"]').value = existing.formador || '';
+      step.querySelector('[name="etapa_inicio"]').value = (existing.inicio || '').slice(0, 5);
+      step.querySelector('[name="etapa_fim"]').value = (existing.fim || '').slice(0, 5);
+    }
     steps.append(step);
-    step.querySelector('input').focus();
-  });
+    if (focus) step.querySelector('input').focus();
+    return step;
+  }
 
-  const submit = form.querySelector('[type="submit"]');
-  let activityId = crypto.randomUUID();
-  form.addEventListener('submit', async (event) => {
-    event.preventDefault();
-    if (submit.disabled || !canManageActivities()) return;
+  function readActivityValues() {
     const fields = new FormData(form);
     const values = {};
     for (const name of ['nome', 'tipo', 'responsavel', 'local', 'maps_url', 'data', 'inicio', 'fim', 'observacoes']) {
-      values[name] = fields.get(name).trim();
+      values[name] = String(fields.get(name) ?? '').trim();
     }
+    values.maps_url ||= null;
+    values.participantes = String(fields.get('participantes') ?? '').split('\n').map((name) => name.trim()).filter(Boolean);
+    values.etapas = [...steps.children].map((step) => ({
+      nome: step.querySelector('[name="etapa_nome"]').value.trim(),
+      formador: step.querySelector('[name="etapa_formador"]').value.trim(),
+      inicio: step.querySelector('[name="etapa_inicio"]').value,
+      fim: step.querySelector('[name="etapa_fim"]').value,
+    }));
+    return values;
+  }
+
+  function resetEditor() {
+    editingActivityId = null;
+    editingBaseline = null;
+    activityId = crypto.randomUUID();
+    form.reset();
+    steps.replaceChildren();
+    formTitle.textContent = 'Nova atividade';
+    submit.textContent = 'Salvar atividade';
+    cancelEdit.classList.add('hidden');
+  }
+
+  function startEditing(activity) {
+    if (!canManageActivities() || submit.disabled || !activity?.id) return;
+    resetEditor();
+    editingActivityId = activity.id;
+    for (const name of ['nome','tipo','responsavel','local','maps_url','data','inicio','fim','observacoes']) {
+      const field = form.elements.namedItem(name);
+      if (!field) continue;
+      const value = String(activity[name] ?? '');
+      if (name === 'tipo' && value && ![...field.options].some((option) => option.value === value)) field.add(new Option(value, value));
+      field.value = ['inicio','fim'].includes(name) ? value.slice(0,5) : value;
+    }
+    form.elements.namedItem('participantes').value = Array.isArray(activity.participantes) ? activity.participantes.join('\n') : '';
+    for (const step of Array.isArray(activity.etapas) ? activity.etapas : []) addStep(step);
+    // Guardamos uma cópia dos valores exibidos; somente os campos alterados serão enviados na edição.
+    editingBaseline = readActivityValues();
+    formTitle.textContent = 'Editar atividade';
+    submit.textContent = 'Salvar alterações';
+    cancelEdit.classList.remove('hidden');
+    message.textContent = '';
+    form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    form.elements.namedItem('nome')?.focus({ preventScroll: true });
+  }
+
+  element('adultActivityAddStep').addEventListener('click', () => addStep(null, true));
+  cancelEdit.addEventListener('click', () => {
+    if (submit.disabled) return;
+    resetEditor();
+    message.textContent = 'Edição cancelada. Nenhum registro foi alterado.';
+  });
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (submit.disabled || !canManageActivities()) return;
+    const values = readActivityValues();
     if (!values.nome || !values.responsavel || !values.local) {
       message.textContent = 'Preencha o nome, o responsável e o local.';
       return;
@@ -319,35 +398,40 @@
       message.textContent = 'Informe um link válido do Google Maps.';
       return;
     }
-    values.maps_url ||= null;
-    values.participantes = fields.get('participantes').split('\n').map((name) => name.trim()).filter(Boolean);
-    values.etapas = [...steps.children].map((step) => ({
-      nome: step.querySelector('[name="etapa_nome"]').value.trim(),
-      formador: step.querySelector('[name="etapa_formador"]').value.trim(),
-      inicio: step.querySelector('[name="etapa_inicio"]').value,
-      fim: step.querySelector('[name="etapa_fim"]').value,
-    }));
     if (values.etapas.some((step) => !step.nome || (step.inicio && step.fim && step.fim <= step.inicio))) {
       message.textContent = 'Revise o nome e os horários das etapas da programação.';
       return;
     }
 
     const userId = state.user.id;
+    const editId = editingActivityId;
+    const patch = editId
+      ? Object.fromEntries(Object.entries(values).filter(([key,value]) => JSON.stringify(value) !== JSON.stringify(editingBaseline?.[key])))
+      : values;
+    if (editId && !Object.keys(patch).length) {
+      message.textContent = 'Nenhuma alteração para salvar.';
+      return;
+    }
     submit.disabled = true;
-    message.textContent = 'Salvando atividade…';
+    cancelEdit.disabled = true;
+    message.textContent = editId ? 'Salvando alterações…' : 'Salvando atividade…';
     try {
-      const { error } = await activities().insert({ ...values, id: activityId, criado_por: userId });
-      if (error && error.code !== '23505') throw error;
-      activityId = crypto.randomUUID();
+      if (editId) {
+        const { error } = await activities().update(patch).eq('id', editId).select('id').single();
+        if (error) throw error;
+      } else {
+        const { error } = await activities().insert({ ...patch, id: activityId, criado_por: userId });
+        if (error && error.code !== '23505') throw error;
+      }
       if (state.user?.id !== userId) return;
-      form.reset();
-      steps.replaceChildren();
-      message.textContent = 'Atividade salva.';
+      resetEditor();
+      message.textContent = editId ? 'Alterações salvas.' : 'Atividade salva.';
       await refresh();
-    } catch {
-      if (state.user?.id === userId) message.textContent = 'Não foi possível salvar. Verifique a conexão e tente novamente.';
+    } catch (error) {
+      if (state.user?.id === userId) message.textContent = 'Não foi possível salvar. ' + (error?.message || 'Verifique a conexão e tente novamente.');
     } finally {
       submit.disabled = false;
+      cancelEdit.disabled = false;
     }
   });
 })();
