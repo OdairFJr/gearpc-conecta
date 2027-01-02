@@ -2,8 +2,8 @@
   const YEAR = 2027;
   const ACTIVITY_SCOPES = ['Mundial', 'Nacional', 'Regional', 'Interdistrital', 'Distrital', 'Intergrupos', 'Grupo'];
   const ALLOWED_ACTIVITY_SCOPES = new Set(ACTIVITY_SCOPES);
-  // "Por ramos" é apenas o discriminador interno para públicos específicos; a interface exibe os participantes.
-  const BRANCH_ONLY_SCOPE = 'Por ramos';
+  // Abrangência legada: registros existentes sem nível devem ser revisados pelo administrador.
+  const LEGACY_UNCLASSIFIED_SCOPE = 'Por ramos';
   const BRANCHES = [
     { id: 1, name: 'Filhotes' },
     { id: 2, name: 'Lobinho' },
@@ -131,30 +131,41 @@
     if (checkbox) checkbox.checked = Boolean(selected);
   }
 
-  function onGeneralScopeChange() {
-    // Grupo significa todos; uma seleção específica deixa de se aplicar nesse caso.
-    if ($('calendarEventScope')?.value === 'Grupo') {
+  function everyoneSelected() {
+    return Boolean($('calendarEventEveryone')?.checked);
+  }
+
+  function setEveryoneSelected(selected) {
+    const checkbox = $('calendarEventEveryone');
+    if (checkbox) checkbox.checked = Boolean(selected);
+  }
+
+  function onEveryoneChange() {
+    if (everyoneSelected()) {
       setSelectedBranches([]);
       setStaffSelected(false);
     }
   }
 
-  function onBranchChange() {
-    // Marcar um público específico substitui a abrangência padrão Grupo.
-    const scope = $('calendarEventScope');
-    if (scope?.value === 'Grupo' && (selectedBranchIds().length || staffSelected())) scope.value = '';
+  function onSpecificAudienceChange() {
+    if (selectedBranchIds().length || staffSelected()) setEveryoneSelected(false);
   }
 
   function renderActivityScopeBadges(event) {
     const ids = branchIdsForEvent(event);
-    const labels = BRANCHES.filter((branch) => ids.includes(branch.id))
-      .map((branch) => `<span class="calendar-scope calendar-scope-porramos">${esc(branch.name)}</span>`);
-    if (event.publico_chefia) labels.push('<span class="calendar-scope calendar-scope-chefia">Chefia</span>');
-    if (event.abrangencia !== BRANCH_ONLY_SCOPE) {
-      labels.unshift(`<span class="calendar-scope ${scopeClass(event.abrangencia)}">${esc(event.abrangencia)}</span>`);
+    let audience = [];
+    if (event.publico_todos) {
+      audience.push('<span class="calendar-scope calendar-scope-todos">Todos</span>');
+    } else {
+      audience = BRANCHES.filter((branch) => ids.includes(branch.id))
+        .map((branch) => `<span class="calendar-scope calendar-scope-porramos">${esc(branch.name)}</span>`);
+      if (event.publico_chefia) audience.push('<span class="calendar-scope calendar-scope-chefia">Chefia</span>');
+      if (!audience.length) audience.push('<span class="calendar-scope calendar-scope-pending">Público a definir</span>');
     }
-    if (!labels.length) labels.push('<span class="calendar-scope calendar-scope-porramos">Público a definir</span>');
-    return labels.join('');
+    const level = event.abrangencia === LEGACY_UNCLASSIFIED_SCOPE
+      ? '<span class="calendar-scope calendar-scope-pending">Nível a definir</span>'
+      : `<span class="calendar-scope ${scopeClass(event.abrangencia)}">${esc(event.abrangencia)}</span>`;
+    return [level, ...audience].join('');
   }
 
   function addStyles() {
@@ -183,7 +194,7 @@
       .calendar-event-meta{margin-top:5px;color:#687b8e;font-size:.76rem;line-height:1.4}
       .calendar-scope{display:inline-flex;align-items:center;border-radius:999px;padding:4px 7px;font-size:.66rem;font-weight:950;letter-spacing:.03em;text-transform:uppercase;background:#edf2f7;color:#455b70}
       .calendar-scope-mundial{background:#eee9ff;color:#563a99}.calendar-scope-nacional{background:#e9f2ff;color:#174f86}.calendar-scope-regional{background:#e9f6ee;color:#1c6a3b}.calendar-scope-distrital{background:#fff0df;color:#8b5314}.calendar-scope-grupo{background:#e9f5f5;color:#176363}
-      .calendar-scope-interdistrital{background:#fce7d8;color:#914112}.calendar-scope-intergrupos{background:#f2e9ff;color:#63428d}.calendar-scope-porramos{background:#e8edf7;color:#334b7f}.calendar-scope-chefia{background:#f0eaf8;color:#624080}
+      .calendar-scope-interdistrital{background:#fce7d8;color:#914112}.calendar-scope-intergrupos{background:#f2e9ff;color:#63428d}.calendar-scope-porramos{background:#e8edf7;color:#334b7f}.calendar-scope-chefia{background:#f0eaf8;color:#624080}.calendar-scope-todos{background:#e6f3ed;color:#205c3b}.calendar-scope-pending{background:#f5eee2;color:#76531e}
       .calendar-empty{margin:0 18px 28px;padding:24px;text-align:center;color:#60758a;background:#fff;border:1px solid #dbe4ee;border-radius:14px}
       .calendar-admin-tools{margin:0 18px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 13px;background:#f7fafc;border:1px solid #d8e2ec;border-radius:14px}
       .calendar-admin-tools strong{color:#17324d}.calendar-admin-tools span{display:block;margin-top:2px;color:#667a8e;font-size:.76rem}
@@ -240,7 +251,7 @@
     if (state.loaded && !force) return state.events;
     const c = client();
     const { data, error } = await c.from('calendario_eventos')
-      .select('id,ano,categoria,data_inicio,data_fim,atividade,abrangencia,local,secao_id,ramo_ids,publico_chefia,observacoes,fonte,versao_fonte,em_teste,criado_em,atualizado_em')
+      .select('id,ano,categoria,data_inicio,data_fim,atividade,abrangencia,local,secao_id,ramo_ids,publico_chefia,publico_todos,observacoes,fonte,versao_fonte,em_teste,criado_em,atualizado_em')
       .eq('ano', YEAR)
       .order('data_inicio', { ascending: true });
     if (error) throw error;
@@ -299,7 +310,7 @@
 
     if (title) title.textContent = 'Calendário de Atividades 2027';
     if (source) {
-      source.textContent = [...ACTIVITY_SCOPES, ...BRANCHES.map((branch) => branch.name), 'Chefia', YEAR].join(' • ');
+      source.textContent = 'Nível da atividade • Público atendido • ' + YEAR;
       source.classList.remove('test');
     }
     note?.classList.remove('hidden');
@@ -321,9 +332,11 @@
     $('calendarEventStart').value = event?.data_inicio || '';
     $('calendarEventEnd').value = event?.data_fim || '';
     $('calendarEventName').value = event?.atividade || '';
-    $('calendarEventScope').value = event?.abrangencia === BRANCH_ONLY_SCOPE ? '' : (event?.abrangencia || 'Grupo');
+    $('calendarEventScope').value = ALLOWED_ACTIVITY_SCOPES.has(event?.abrangencia) ? event.abrangencia : '';
     setSelectedBranches(branchIdsForEvent(event));
     setStaffSelected(event?.publico_chefia);
+    setEveryoneSelected(event?.publico_todos);
+    if (everyoneSelected()) onEveryoneChange();
     $('calendarEventLocal').value = event?.local || '';
     $('calendarEventNotes').value = event?.observacoes || '';
     $('calendarEventMessage').textContent = '';
@@ -342,10 +355,10 @@
     const start = $('calendarEventStart')?.value || '';
     const end = $('calendarEventEnd')?.value || '';
     const activity = $('calendarEventName')?.value?.trim() || '';
-    const generalScope = $('calendarEventScope')?.value || '';
+    const level = $('calendarEventScope')?.value || '';
     const branchIds = selectedBranchIds();
     const staff = staffSelected();
-    const scope = generalScope || BRANCH_ONLY_SCOPE;
+    const everyone = everyoneSelected();
     const local = $('calendarEventLocal')?.value?.trim() || '';
     const notes = $('calendarEventNotes')?.value?.trim() || '';
     const message = $('calendarEventMessage');
@@ -360,16 +373,16 @@
       return;
     }
 
-    if (generalScope && !ALLOWED_ACTIVITY_SCOPES.has(generalScope)) {
-      if (message) message.textContent = 'Abrangência inválida.';
+    if (!ALLOWED_ACTIVITY_SCOPES.has(level)) {
+      if (message) message.textContent = 'Selecione o nível da atividade.';
       return;
     }
-    if (!generalScope && !branchIds.length && !staff) {
-      if (message) message.textContent = 'Selecione uma abrangência geral ou pelo menos um público participante.';
+    if (!everyone && !branchIds.length && !staff) {
+      if (message) message.textContent = 'Selecione o público atendido: um ou mais ramos, Chefia ou Todos.';
       return;
     }
-    if (generalScope === 'Grupo' && (branchIds.length || staff)) {
-      if (message) message.textContent = 'Para uma atividade de todo o grupo, não selecione públicos específicos.';
+    if (everyone && (branchIds.length || staff)) {
+      if (message) message.textContent = 'Selecione Todos ou os públicos específicos, não ambos.';
       return;
     }
 
@@ -379,9 +392,10 @@
       data_inicio: start,
       data_fim: end || null,
       atividade: activity,
-      abrangencia: scope,
+      abrangencia: level,
       ramo_ids: branchIds.length ? branchIds : null,
       publico_chefia: staff,
+      publico_todos: everyone,
       local: local || null,
       observacoes: notes || null,
       atualizado_em: new Date().toISOString()
@@ -469,7 +483,7 @@
       html += `
         <div class="training-row">
           <div><strong>${esc(formatRange(event.data_inicio, event.data_fim))}</strong></div>
-          <div><strong>${esc(event.atividade)}</strong><br>${event.publico_chefia ? renderActivityScopeBadges(event) : `<span class="calendar-scope ${scopeClass(event.abrangencia)}">${esc(event.abrangencia)}</span>`}</div>
+          <div><strong>${esc(event.atividade)}</strong><br>${renderActivityScopeBadges(event)}</div>
           <div><small>${esc(event.local || 'A definir')}</small></div>
         </div>`;
     }
@@ -499,7 +513,7 @@
       </section>
 
       <div id="annualCalendarTestNote" class="calendar-test-note">
-        Base de 2027 organizada a partir do calendário regional de Santa Catarina. Cada atividade traz sua abrangência. As atividades de todas as abrangências aparecem na mesma linha do tempo quando cadastradas. O planejamento específico das seções permanece no Ciclo de Programa. O documento regional é sujeito a alterações.
+        Base de 2027 organizada a partir do calendário regional de Santa Catarina. Cada atividade possui nível e público atendido independentes. Registros antigos sem essas informações podem ser atualizados pelo administrador. O planejamento das seções permanece no Ciclo de Programa.
       </div>
 
       <section id="calendarAdminTools" class="calendar-admin-tools hidden">
@@ -523,21 +537,22 @@
             <label class="wide">Atividade
               <input id="calendarEventName" type="text" maxlength="220" required>
             </label>
-            <label>Abrangência geral
-              <select id="calendarEventScope">
-                <option value="">Sem abrangência geral</option>
-                ${ACTIVITY_SCOPES.map((scope) => `<option${scope === 'Grupo' ? ' selected' : ''}>${esc(scope)}</option>`).join('')}
+            <label>Nível da atividade
+              <select id="calendarEventScope" required>
+                <option value="" disabled>Selecione o nível</option>
+                ${ACTIVITY_SCOPES.map((scope) => `<option>${esc(scope)}</option>`).join('')}
               </select>
             </label>
             <label>Local
               <input id="calendarEventLocal" type="text" maxlength="160">
             </label>
             <fieldset class="calendar-branch-fieldset">
-              <legend>Público participante</legend>
-              <small class="calendar-branch-hint">Marque um ou mais ramos e/ou a Chefia quando a atividade não for para o grupo inteiro.</small>
+              <legend>Público atendido</legend>
+              <small class="calendar-branch-hint">Escolha um ou mais ramos, Chefia ou Todos, independentemente do nível da atividade.</small>
               <div class="calendar-branch-choices">
                 ${BRANCHES.map((branch) => `<label class="calendar-branch-choice"><input type="checkbox" id="calendarEventBranch${branch.id}" value="${branch.id}"><span>${esc(branch.name)}</span></label>`).join('')}
                 <label class="calendar-branch-choice"><input type="checkbox" id="calendarEventStaff"><span>Chefia</span></label>
+                <label class="calendar-branch-choice"><input type="checkbox" id="calendarEventEveryone"><span>Todos</span></label>
               </div>
             </fieldset>
             <label class="wide">Observações
@@ -566,9 +581,9 @@
     });
     $('calendarAddEventButton')?.addEventListener('click', () => openCalendarEventDialog());
     $('calendarEventCancel')?.addEventListener('click', closeCalendarEventDialog);
-    $('calendarEventScope')?.addEventListener('change', onGeneralScopeChange);
-    BRANCHES.forEach((branch) => $('calendarEventBranch' + branch.id)?.addEventListener('change', onBranchChange));
-    $('calendarEventStaff')?.addEventListener('change', onBranchChange);
+    BRANCHES.forEach((branch) => $('calendarEventBranch' + branch.id)?.addEventListener('change', onSpecificAudienceChange));
+    $('calendarEventStaff')?.addEventListener('change', onSpecificAudienceChange);
+    $('calendarEventEveryone')?.addEventListener('change', onEveryoneChange);
     $('calendarEventForm')?.addEventListener('submit', (event) => {
       event.preventDefault();
       void saveCalendarEvent();
