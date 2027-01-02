@@ -141,7 +141,7 @@
       <div class="adult-activities-content">
         <form id="adultActivityForm" class="detail-form">
           <fieldset>
-            <legend>Nova atividade</legend>
+            <legend id="adultActivityFormTitle">Nova atividade</legend>
             <label>Nome da atividade<input name="nome" required></label>
             <label>Tipo<select name="tipo" required><option>Oficina</option><option>Formação</option><option>Indaba</option><option>Curso</option><option>Reunião</option><option>Seminário</option><option>Outro</option></select></label>
             <label>Responsável pela atividade<input name="responsavel" required></label>
@@ -157,6 +157,7 @@
             </fieldset>
             <label>Participantes (opcional, um nome por linha)<textarea name="participantes" rows="3"></textarea></label>
             <button class="save-button" type="submit">Salvar atividade</button>
+            <button id="adultActivityCancelEdit" class="cancel-button hidden" type="button">Cancelar edição</button>
             <p id="adultActivityMessage" class="form-message" role="status"></p>
           </fieldset>
         </form>
@@ -1004,7 +1005,7 @@
   <script src="paxtu-dados-v155.js?v=155.0"></script>
   <script src="app.js?v=155.0"></script>
   <script src="admin-responsible-batch.js?v=3"></script>
-  <script src="adult-activities-navigation-v1.js?v=1.4"></script>
+  <script src="adult-activities-navigation-v1.js?v=1.5"></script>
   <script src="admin-reports-v29.js?v=29.3"></script>
   <script src="admin-reports-access-v29-1.js?v=29.1"></script>
   <script src="report-promessas-v104.js?v=104.0"></script>
@@ -1025,7 +1026,7 @@
   <script src="activity-materials-pilot-v63.js?v=63.2"></script>
   <script src="birthday-pilot-v61.js?v=61.1"></script>
   <script src="cycle-program-pilot-v80-loader.js?v=84.5"></script>
-  <script src="annual-calendar-v80.js?v=80.10"></script>
+  <script src="annual-calendar-v80.js?v=80.11"></script>
   <script src="responsible-first-access-v90.js?v=140.0"></script>
   <script src="responsible-data-monitor-v91.js?v=140.0"></script>
   <script src="responsible-medical-edit-v95.js?v=140.0"></script>
@@ -1034,7 +1035,7 @@
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./service-worker.js?v=159.0').catch(() => {});
+        navigator.serviceWorker.register('./service-worker.js?v=160.0').catch(() => {});
       });
     }
   </script>
