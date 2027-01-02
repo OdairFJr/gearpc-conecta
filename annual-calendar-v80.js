@@ -1,5 +1,7 @@
 (() => {
   const YEAR = 2027;
+  const ACTIVITY_SCOPES = ['Mundial', 'Nacional', 'Regional', 'Interdistrital', 'Distrital', 'Intergrupos', 'Grupo', 'Por ramos'];
+  const ALLOWED_ACTIVITY_SCOPES = new Set(ACTIVITY_SCOPES);
   const SOURCE_LABEL = 'Calendário Regional Escoteiro 2027 • SC • Versão 1 • 30/09/2026';
 
   // Mantido para usuários reais enquanto a nova versão permanece em teste.
@@ -121,6 +123,7 @@
       .calendar-event-meta{margin-top:5px;color:#687b8e;font-size:.76rem;line-height:1.4}
       .calendar-scope{display:inline-flex;align-items:center;border-radius:999px;padding:4px 7px;font-size:.66rem;font-weight:950;letter-spacing:.03em;text-transform:uppercase;background:#edf2f7;color:#455b70}
       .calendar-scope-mundial{background:#eee9ff;color:#563a99}.calendar-scope-nacional{background:#e9f2ff;color:#174f86}.calendar-scope-regional{background:#e9f6ee;color:#1c6a3b}.calendar-scope-distrital{background:#fff0df;color:#8b5314}.calendar-scope-grupo{background:#e9f5f5;color:#176363}
+      .calendar-scope-interdistrital{background:#fce7d8;color:#914112}.calendar-scope-intergrupos{background:#f2e9ff;color:#63428d}.calendar-scope-porramos{background:#e8edf7;color:#334b7f}
       .calendar-empty{margin:0 18px 28px;padding:24px;text-align:center;color:#60758a;background:#fff;border:1px solid #dbe4ee;border-radius:14px}
       .calendar-admin-tools{margin:0 18px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 13px;background:#f7fafc;border:1px solid #d8e2ec;border-radius:14px}
       .calendar-admin-tools strong{color:#17324d}.calendar-admin-tools span{display:block;margin-top:2px;color:#667a8e;font-size:.76rem}
@@ -229,7 +232,7 @@
 
     if (title) title.textContent = 'Calendário de Atividades 2027';
     if (source) {
-      source.textContent = 'Mundial • Nacional • Regional • Distrital • Grupo • 2027';
+      source.textContent = [...ACTIVITY_SCOPES, YEAR].join(' • ');
       source.classList.remove('test');
     }
     note?.classList.remove('hidden');
@@ -285,8 +288,7 @@
       return;
     }
 
-    const allowedScopes = new Set(['Mundial','Nacional','Regional','Distrital','Grupo']);
-    if (!allowedScopes.has(scope)) {
+    if (!ALLOWED_ACTIVITY_SCOPES.has(scope)) {
       if (message) message.textContent = 'Abrangência inválida.';
       return;
     }
@@ -416,7 +418,7 @@
       </section>
 
       <div id="annualCalendarTestNote" class="calendar-test-note">
-        Base de 2027 organizada a partir do calendário regional de Santa Catarina. Cada atividade traz sua abrangência. Eventos de Grupo e Distrital aparecem na mesma linha do tempo quando cadastrados. O planejamento específico das seções permanece no Ciclo de Programa. O documento regional é sujeito a alterações.
+        Base de 2027 organizada a partir do calendário regional de Santa Catarina. Cada atividade traz sua abrangência. As atividades de todas as abrangências aparecem na mesma linha do tempo quando cadastradas. O planejamento específico das seções permanece no Ciclo de Programa. O documento regional é sujeito a alterações.
       </div>
 
       <section id="calendarAdminTools" class="calendar-admin-tools hidden">
@@ -429,7 +431,7 @@
       <dialog id="calendarEventDialog" class="calendar-event-dialog">
         <div class="calendar-event-dialog-card">
           <h3 id="calendarEventDialogTitle">Nova atividade</h3>
-          <p>As alterações entram imediatamente na linha do tempo de teste.</p>
+          <p>As alterações entram imediatamente na linha do tempo do calendário.</p>
           <form id="calendarEventForm" class="calendar-event-form">
             <label>Data inicial
               <input id="calendarEventStart" type="date" required>
@@ -442,11 +444,7 @@
             </label>
             <label>Abrangência
               <select id="calendarEventScope">
-                <option>Mundial</option>
-                <option>Nacional</option>
-                <option>Regional</option>
-                <option>Distrital</option>
-                <option selected>Grupo</option>
+                ${ACTIVITY_SCOPES.map((scope) => `<option${scope === 'Grupo' ? ' selected' : ''}>${esc(scope)}</option>`).join('')}
               </select>
             </label>
             <label>Local
